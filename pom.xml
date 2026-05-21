@@ -33,7 +33,7 @@
     <properties>
         <quarkus.version>3.35.4</quarkus.version>
         <quarkus.extension-processor.version>${quarkus.version}</quarkus.extension-processor.version>
-        <apicurio-registry.version>3.0.7</apicurio-registry.version>
+        <apicurio-registry.version>3.1.7</apicurio-registry.version>
         <confluent.version>8.1.1</confluent.version>
         <okio.version>3.16.4</okio.version>
     </properties>
