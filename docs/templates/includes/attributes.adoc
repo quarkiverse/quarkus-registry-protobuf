@@ -1,0 +1,5 @@
+:quarkus-version: ${quarkus.version}
+:extension-version: ${release.current-version}
+:extension-status: preview
+
+:quarkus-guides-url: https://quarkus.io/guides

@@ -19,6 +19,7 @@
     <modules>
         <module>apicurio</module>
         <module>confluent</module>
+        <module>docs</module>
         <module>integration-tests</module>
     </modules>
 
@@ -30,11 +31,12 @@
     </scm>
 
     <properties>
-        <quarkus.version>3.21.3</quarkus.version>
+        <quarkus.version>3.35.4</quarkus.version>
         <quarkus.extension-processor.version>${quarkus.version}</quarkus.extension-processor.version>
-        <apicurio-registry.version>3.0.7</apicurio-registry.version>
+        <apicurio-registry.version>3.1.7</apicurio-registry.version>
         <confluent.version>8.1.1</confluent.version>
         <okio.version>3.16.4</okio.version>
+        <protobuf.version>4.33.4</protobuf.version>
     </properties>
 
     <dependencyManagement>
@@ -45,6 +47,17 @@
                 <version>${quarkus.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- Override protobuf version from BOM to match Apicurio serde gencode version -->
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java</artifactId>
+                <version>${protobuf.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.protobuf</groupId>
+                <artifactId>protobuf-java-util</artifactId>
+                <version>${protobuf.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.quarkus</groupId>

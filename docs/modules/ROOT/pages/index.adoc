@@ -1,0 +1,275 @@
+include::./includes/attributes.adoc[]
+
+= Using Apache Kafka with Schema Registry and Protobuf
+
+This guide shows how your Quarkus application can use Apache Kafka, https://protobuf.dev/[Protocol Buffers (Protobuf)] serialized
+records, and connect to a schema registry (such as https://www.apicur.io/registry/[Apicurio Registry] or the https://docs.confluent.io/platform/current/schema-registry/index.html[Confluent Schema Registry]).
+
+If you are not familiar with Kafka and Kafka in Quarkus in particular, consider
+first going through the {quarkus-guides-url}/kafka.html[Using Apache Kafka with Reactive Messaging] guide.
+
+== Prerequisites
+
+* JDK 17+ installed with `JAVA_HOME` configured appropriately
+* Apache Maven 3.9+
+* Docker and Docker Compose (or https://podman.io/[Podman])
+
+== Architecture
+
+In this guide we are going to implement a REST resource, namely `MovieResource`, that
+will consume movie DTOs and put them in a Kafka topic.
+
+Then, we will implement a consumer that will consume and collect messages from the same topic.
+The collected messages will be then exposed by another resource, `ConsumedMovieResource`, via
+https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events[Server-Sent Events].
+
+The _Movies_ will be serialized and deserialized using Protobuf.
+The schema, describing the _Movie_, is stored in Apicurio Registry.
+The same concept applies if you are using the Confluent Protobuf _serde_ and Confluent Schema Registry.
+
+== Adding the extension
+
+Add the Apicurio Registry Protobuf extension to your project:
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.quarkiverse.registry.protobuf</groupId>
+    <artifactId>quarkus-apicurio-registry-protobuf</artifactId>
+    <version>{extension-version}</version>
+</dependency>
+----
+
+You also need Kafka messaging support:
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-messaging-kafka</artifactId>
+</dependency>
+----
+
+TIP: If you use Confluent Schema Registry, see xref:confluent.adoc[Using Confluent Schema Registry] instead.
+
+== Protobuf schema
+
+https://protobuf.dev/[Protocol Buffers (Protobuf)] is a language-neutral, platform-neutral data serialization mechanism developed by Google.
+Data structures are described using `.proto` schema files, which are compiled into language-specific classes.
+
+Create a file called `src/main/proto/movie.proto` with the schema for our record (Kafka message):
+
+[source,protobuf]
+----
+syntax = "proto3";
+
+package org.acme.kafka;
+
+option java_package = "org.acme.kafka.quarkus";
+
+message Movie {
+  string title = 1;
+  int32 year = 2;
+}
+----
+
+To compile `.proto` files into Java classes, you can add the `quarkus-grpc-codegen` dependency, which integrates protobuf compilation into the Quarkus build:
+
+[source,xml]
+----
+<dependency>
+    <groupId>io.quarkus</groupId>
+    <artifactId>quarkus-grpc-codegen</artifactId>
+</dependency>
+----
+
+If you build the project, the `movie.proto` will get compiled to Java classes automatically.
+
+Take a look at the https://protobuf.dev/programming-guides/proto3/[Protobuf Language Guide] to learn more about
+the Protobuf syntax and supported types.
+
+== The Movie producer
+
+Having defined the schema, we can now jump to implementing the `MovieResource`.
+
+Let's open the `MovieResource`, inject an https://quarkus.io/blog/reactive-messaging-emitter/[`Emitter`] of `Movie` DTO and implement a `@POST` method
+that consumes `Movie` and sends it through the `Emitter`:
+
+[source,java]
+----
+package org.acme.kafka;
+
+import org.acme.kafka.quarkus.MovieOuterClass.Movie;
+import org.eclipse.microprofile.reactive.messaging.Channel;
+import org.eclipse.microprofile.reactive.messaging.Emitter;
+import org.jboss.logging.Logger;
+
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.Response;
+
+@Path("/movies")
+public class MovieResource {
+    private static final Logger LOGGER = Logger.getLogger(MovieResource.class);
+
+    @Channel("movies")
+    Emitter<Movie> emitter;
+
+    @POST
+    public Response enqueueMovie(MovieDto movieDto) {
+        LOGGER.infof("Sending movie %s to Kafka", movieDto.title);
+        Movie movie = Movie.newBuilder()
+                .setTitle(movieDto.title)
+                .setYear(movieDto.year)
+                .build();
+        emitter.send(movie);
+        return Response.accepted().build();
+    }
+}
+----
+
+Note that Protobuf messages are immutable and must be built using the generated builder pattern (`Movie.newBuilder()`).
+We use a simple `MovieDto` POJO as the REST input:
+
+[source,java]
+----
+package org.acme.kafka;
+
+public class MovieDto {
+    public String title;
+    public int year;
+}
+----
+
+Now, we need to _map_ the `movies` channel to a Kafka topic and configure the Protobuf serializer.
+Edit the `application.properties` file:
+
+[source,properties]
+----
+# set the connector for the outgoing channel to smallrye-kafka
+mp.messaging.outgoing.movies.connector=smallrye-kafka
+
+# set the topic name for the channel to movies
+mp.messaging.outgoing.movies.topic=movies
+
+# set the value serializer for the channel
+mp.messaging.outgoing.movies.value.serializer=io.apicurio.registry.serde.protobuf.ProtobufKafkaSerializer
+
+# automatically register the schema with the registry, if not present
+mp.messaging.outgoing.movies.apicurio.registry.auto-register=true
+----
+
+TIP: Unlike with Avro, Quarkus does not auto-detect Protobuf serializers, so you must configure the `value.serializer` explicitly.
+
+== The Movie consumer
+
+Now let's implement a consumer. Create `ConsumedMovieResource` that will consume `Movie` messages
+from the `movies-from-kafka` channel and expose them via Server-Sent Events:
+
+[source,java]
+----
+package org.acme.kafka;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
+import org.eclipse.microprofile.reactive.messaging.Channel;
+
+import com.google.protobuf.Descriptors;
+import com.google.protobuf.Message;
+
+import io.smallrye.mutiny.Multi;
+
+@ApplicationScoped
+@Path("/consumed-movies")
+public class ConsumedMovieResource {
+
+    @Channel("movies-from-kafka")
+    Multi<Message> movies;
+
+    @GET
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    public Multi<String> stream() {
+        return movies.map(movie -> {
+            Descriptors.FieldDescriptor titleField = movie.getDescriptorForType().findFieldByName("title");
+            Descriptors.FieldDescriptor yearField = movie.getDescriptorForType().findFieldByName("year");
+            return String.format("'%s' from %s", movie.getField(titleField), movie.getField(yearField));
+        });
+    }
+}
+----
+
+NOTE: The Protobuf deserializer may return a `DynamicMessage` instead of the specific generated class.
+Therefore, we use the generic `Message` interface and extract fields by name using the Protobuf descriptor API.
+
+Configure the `movies-from-kafka` channel in `application.properties`:
+
+[source,properties]
+----
+# set the connector for the incoming channel to smallrye-kafka
+mp.messaging.incoming.movies-from-kafka.connector=smallrye-kafka
+
+# set the topic name for the channel to movies
+mp.messaging.incoming.movies-from-kafka.topic=movies
+
+# set the deserializer for the incoming channel
+mp.messaging.incoming.movies-from-kafka.value.deserializer=io.apicurio.registry.serde.protobuf.ProtobufKafkaDeserializer
+
+# disable auto-commit, Reactive Messaging handles it itself
+mp.messaging.incoming.movies-from-kafka.enable.auto.commit=false
+
+mp.messaging.incoming.movies-from-kafka.auto.offset.reset=earliest
+----
+
+== Running the application
+
+Start the application in dev mode:
+
+[source,bash]
+----
+mvn quarkus:dev
+----
+
+Kafka broker and Apicurio Registry instance are started automatically thanks to Dev Services.
+See the {quarkus-guides-url}/kafka-dev-services.html[Dev Services for Kafka] and {quarkus-guides-url}/apicurio-registry-dev-services.html[Dev Services for Apicurio Registry] guides for more details.
+
+TIP: Dev Services for Apicurio Registry automatically configures all Kafka channels to use the started registry instance.
+Apicurio Registry also exposes a Confluent-compatible endpoint, so this works for both Apicurio and Confluent serde.
+
+In a second terminal, query the consumed movies:
+
+[source,bash]
+----
+curl -N http://localhost:8080/consumed-movies
+----
+
+In a third terminal, post movies:
+
+[source,bash]
+----
+curl --header "Content-Type: application/json" \
+  --request POST \
+  --data '{"title":"The Shawshank Redemption","year":1994}' \
+  http://localhost:8080/movies
+----
+
+== Native mode
+
+This extension supports GraalVM native image compilation. Build a native executable with:
+
+[source,bash]
+----
+mvn package -Dnative
+----
+
+All protobuf message classes, builders, and enums are automatically registered for reflection.
+
+== Further reading
+
+* {quarkus-guides-url}/kafka.html[Using Apache Kafka with Reactive Messaging]
+* https://protobuf.dev/[Protocol Buffers Documentation]
+* {quarkus-guides-url}/kafka-schema-registry-avro.html[Using Apache Kafka with Schema Registry and Avro]
+* xref:confluent.adoc[Using Confluent Schema Registry with Protobuf]
