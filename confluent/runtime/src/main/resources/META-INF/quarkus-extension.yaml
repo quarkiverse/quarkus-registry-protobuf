@@ -1,0 +1,12 @@
+---
+artifact: ${project.groupId}:${project.artifactId}:${project.version}
+name: "Confluent Schema Registry - Protobuf"
+metadata:
+  keywords:
+  - "confluent"
+  - "protobuf"
+  - "kafka"
+  - "schema-registry"
+  categories:
+  - "serialization"
+  status: "preview"

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.quarkiverse</groupId>
+        <artifactId>quarkiverse-parent</artifactId>
+        <version>21</version>
+    </parent>
+
+    <groupId>io.quarkiverse.registry.protobuf</groupId>
+    <artifactId>quarkus-registry-protobuf-parent</artifactId>
+    <version>999-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Quarkus Registry Protobuf - Parent</name>
+
+    <modules>
+        <module>apicurio</module>
+        <module>confluent</module>
+        <module>integration-tests</module>
+    </modules>
+
+    <scm>
+        <connection>scm:git:git@github.com:quarkiverse/quarkus-registry-protobuf.git</connection>
+        <developerConnection>scm:git:git@github.com:quarkiverse/quarkus-registry-protobuf.git</developerConnection>
+        <url>https://github.com/quarkiverse/quarkus-registry-protobuf</url>
+        <tag>HEAD</tag>
+    </scm>
+
+    <properties>
+        <quarkus.version>3.21.3</quarkus.version>
+        <quarkus.extension-processor.version>${quarkus.version}</quarkus.extension-processor.version>
+        <apicurio-registry.version>3.0.7</apicurio-registry.version>
+        <confluent.version>8.1.1</confluent.version>
+        <okio.version>3.16.4</okio.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-bom</artifactId>
+                <version>${quarkus.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-extension-processor</artifactId>
+                <version>${quarkus.extension-processor.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.apicurio</groupId>
+                <artifactId>apicurio-registry-protobuf-serde-kafka</artifactId>
+                <version>${apicurio-registry.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.confluent</groupId>
+                <artifactId>kafka-protobuf-serializer</artifactId>
+                <version>${confluent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okio</groupId>
+                <artifactId>okio-jvm</artifactId>
+                <version>${okio.version}</version>
+            </dependency>
+            <!-- Extension artifacts for cross-module references -->
+            <dependency>
+                <groupId>io.quarkiverse.registry.protobuf</groupId>
+                <artifactId>quarkus-apicurio-registry-protobuf</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.registry.protobuf</groupId>
+                <artifactId>quarkus-apicurio-registry-protobuf-deployment</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.registry.protobuf</groupId>
+                <artifactId>quarkus-confluent-registry-protobuf</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.registry.protobuf</groupId>
+                <artifactId>quarkus-confluent-registry-protobuf-deployment</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>
