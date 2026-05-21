@@ -1,0 +1,5 @@
+name: quarkus-registry-protobuf
+title: Registry Protobuf
+version: dev
+nav:
+  - modules/ROOT/nav.adoc

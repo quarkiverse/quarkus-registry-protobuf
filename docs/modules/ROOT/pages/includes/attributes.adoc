@@ -1,0 +1,5 @@
+:quarkus-version: 3.21.3
+:extension-version: 0.0.1
+:extension-status: preview
+
+:quarkus-guides-url: https://quarkus.io/guides

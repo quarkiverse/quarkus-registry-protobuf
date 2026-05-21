@@ -1,0 +1,115 @@
+include::./includes/attributes.adoc[]
+
+= Using Confluent Schema Registry with Protobuf
+
+If you want to use the Confluent Schema Registry instead of Apicurio Registry, you need the `quarkus-confluent-registry-protobuf` extension.
+
+== Adding the extension
+
+Add the following dependencies to your `pom.xml`:
+
+[source,xml]
+----
+<dependencies>
+    <!-- The Confluent protobuf extension -->
+    <dependency>
+        <groupId>io.quarkiverse.registry.protobuf</groupId>
+        <artifactId>quarkus-confluent-registry-protobuf</artifactId>
+        <version>{extension-version}</version>
+    </dependency>
+    <!-- Confluent registry libraries use Jakarta REST client -->
+    <dependency>
+        <groupId>io.quarkus</groupId>
+        <artifactId>quarkus-rest-client</artifactId>
+    </dependency>
+    <!-- The Confluent serializer (not in Maven Central) -->
+    <dependency>
+        <groupId>io.confluent</groupId>
+        <artifactId>kafka-protobuf-serializer</artifactId>
+        <version>8.1.1</version>
+        <exclusions>
+            <exclusion>
+                <groupId>jakarta.ws.rs</groupId>
+                <artifactId>jakarta.ws.rs-api</artifactId>
+            </exclusion>
+        </exclusions>
+    </dependency>
+</dependencies>
+----
+
+You also need to add the Confluent Maven repository, since `kafka-protobuf-serializer` is not available in Maven Central:
+
+[source,xml]
+----
+<repositories>
+    <repository>
+        <id>confluent</id>
+        <url>https://packages.confluent.io/maven/</url>
+        <snapshots>
+            <enabled>false</enabled>
+        </snapshots>
+    </repository>
+</repositories>
+----
+
+== Serializer and deserializer configuration
+
+The serializer and deserializer classes for Confluent Protobuf are:
+
+* Value serializer: `io.confluent.kafka.serializers.protobuf.KafkaProtobufSerializer`
+* Value deserializer: `io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer`
+
+Example `application.properties`:
+
+[source,properties]
+----
+# Producer
+mp.messaging.outgoing.movies.connector=smallrye-kafka
+mp.messaging.outgoing.movies.topic=movies
+mp.messaging.outgoing.movies.value.serializer=io.confluent.kafka.serializers.protobuf.KafkaProtobufSerializer
+
+# Consumer
+mp.messaging.incoming.movies-from-kafka.connector=smallrye-kafka
+mp.messaging.incoming.movies-from-kafka.topic=movies
+mp.messaging.incoming.movies-from-kafka.value.deserializer=io.confluent.kafka.serializers.protobuf.KafkaProtobufDeserializer
+mp.messaging.incoming.movies-from-kafka.enable.auto.commit=false
+mp.messaging.incoming.movies-from-kafka.auto.offset.reset=earliest
+----
+
+TIP: The Confluent Schema Registry analogue of `apicurio.registry.auto-register` is `auto.register.schemas`.
+It defaults to `true`, so automatic schema registration is enabled by default.
+
+== Schema registry URL
+
+If you are using Dev Services for Apicurio Registry, the schema registry URL is configured automatically.
+Apicurio Registry exposes a Confluent-compatible endpoint, so it works with Confluent serde out of the box.
+
+For a standalone Confluent Schema Registry, configure:
+
+[source,properties]
+----
+kafka.bootstrap.servers=PLAINTEXT://localhost:9092
+mp.messaging.connector.smallrye-kafka.schema.registry.url=http://localhost:8081
+----
+
+== Native mode
+
+In native mode, Quarkus supports Confluent serializer version `8.x`.
+
+For versions `7.4.x` and `7.5.x`, due to an issue with the Confluent Schema Serializer, you need to add an additional dependency:
+
+[source,xml]
+----
+<dependency>
+    <groupId>com.fasterxml.jackson.dataformat</groupId>
+    <artifactId>jackson-dataformat-csv</artifactId>
+</dependency>
+----
+
+For any other versions, the native image configuration may need to be adjusted.
+
+== Further reading
+
+* xref:index.adoc[Getting Started with Apicurio Registry and Protobuf]
+* https://docs.confluent.io/platform/current/schema-registry/index.html[Confluent Schema Registry Documentation]
+* https://protobuf.dev/[Protocol Buffers Documentation]

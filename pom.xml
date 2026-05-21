@@ -19,6 +19,7 @@
     <modules>
         <module>apicurio</module>
         <module>confluent</module>
+        <module>docs</module>
         <module>integration-tests</module>
     </modules>
 
