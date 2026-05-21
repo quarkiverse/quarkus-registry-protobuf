@@ -4,7 +4,7 @@
     <parent>
         <groupId>io.quarkiverse.registry.protobuf</groupId>
         <artifactId>quarkus-registry-protobuf-parent</artifactId>
-        <version>0.0.1</version>
+        <version>999-SNAPSHOT</version>
     </parent>
 
     <artifactId>quarkus-registry-protobuf-docs</artifactId>

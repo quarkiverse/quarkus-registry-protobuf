@@ -10,7 +10,7 @@
 
     <groupId>io.quarkiverse.registry.protobuf</groupId>
     <artifactId>quarkus-registry-protobuf-parent</artifactId>
-    <version>0.0.1</version>
+    <version>999-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Quarkus Registry Protobuf - Parent</name>
 
@@ -25,7 +25,7 @@
         <connection>scm:git:git@github.com:quarkiverse/quarkus-registry-protobuf.git</connection>
         <developerConnection>scm:git:git@github.com:quarkiverse/quarkus-registry-protobuf.git</developerConnection>
         <url>https://github.com/quarkiverse/quarkus-registry-protobuf</url>
-        <tag>0.0.1</tag>
+        <tag>HEAD</tag>
     </scm>
 
     <properties>

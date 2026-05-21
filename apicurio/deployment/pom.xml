@@ -5,7 +5,7 @@
     <parent>
         <groupId>io.quarkiverse.registry.protobuf</groupId>
         <artifactId>quarkus-apicurio-registry-protobuf-parent</artifactId>
-        <version>0.0.1</version>
+        <version>999-SNAPSHOT</version>
     </parent>
 
     <artifactId>quarkus-apicurio-registry-protobuf-deployment</artifactId>
