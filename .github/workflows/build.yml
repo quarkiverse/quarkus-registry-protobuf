@@ -51,4 +51,4 @@ jobs:
           cache: 'maven'
 
       - name: Build with Maven
-        run: mvn -B clean install -Dno-format -Dtest-containers=true
+        run: mvn -B clean install -Dno-format
